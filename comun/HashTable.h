@@ -17,13 +17,14 @@ class HashTable: public Dict<V> {
         int max; // Maximum number of entries in the hash table
         ListLinked<TableEntry<V>>* table; // Array of linked lists for separate chaining
 
-        int h(std::string key) {
-            int suma = 0;
-            for (int i = 0; i < key.length(); i++) {
-                char c = key.at(i);  // Get the character at position i
-                suma += int(c); // Add the ASCII value of the character to the sum
+        // Hash polinomico (base 31): a diferencia de sumar los ASCII, distingue
+        // anagramas ("198" vs "891") y reparte mejor las claves en los cubos
+        int h(const std::string &key) const {
+            unsigned long long hash = 0;
+            for (char c : key) {
+                hash = hash * 31 + static_cast<unsigned char>(c);
             }
-            return  suma % max; // Return the index in the table for the given key
+            return static_cast<int>(hash % static_cast<unsigned long long>(max));
         }
 
 
@@ -35,6 +36,16 @@ class HashTable: public Dict<V> {
 
         ~HashTable() {
             delete[] table; // Delete the array of linked lists
+        }
+
+        // La tabla gestiona memoria dinamica y ListLinked no se puede copiar:
+        // prohibimos la copia para evitar un doble delete[] (regla de tres)
+        HashTable(const HashTable&) = delete;
+        HashTable& operator=(const HashTable&) = delete;
+
+        // Indica si la clave esta en la tabla, sin lanzar excepciones
+        bool contains(const std::string &key) {
+            return table[h(key)].search(TableEntry<V>(key)) != -1;
         }
 
         int capacity(){
