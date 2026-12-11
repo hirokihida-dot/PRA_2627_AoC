@@ -1,0 +1,8 @@
+# Documentacion
+*.md
+ 
+# Makefiles
+Makefile
+makefile
+GNUmakefile
+*.mk
