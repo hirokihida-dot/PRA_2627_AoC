@@ -6,3 +6,9 @@ Makefile
 makefile
 GNUmakefile
 *.mk
+
+# Ejecutables generados por make
+dia01_hash/dia01
+dia06_grafos/dia06
+dia06_grafos/testGraph
+dia07_arboles/dia07
