@@ -6,9 +6,8 @@
 #include <string>
 
 // Abre el fichero de entrada del dia sin tener que redirigirlo con '<'.
-//  - Si path no esta vacio, abre ese fichero (p. ej. ./dia01 example.txt).
-//  - Si esta vacio, busca "input.txt" en el directorio actual y, si no esta,
-//    junto al ejecutable (asi funciona tanto ./dia01 como ./dia01_hash/dia01).
+//  - Si path no esta vacio, abre ese fichero.
+//  - Si esta vacio, busca "input.txt" en el directorio actualq
 // Devuelve false (y avisa por cerr) si no consigue abrir ningun fichero.
 inline bool openInput(std::ifstream &in, const std::string &path, const char *argv0) {
     if (!path.empty()) {
@@ -33,4 +32,4 @@ inline bool openInput(std::ifstream &in, const std::string &path, const char *ar
     return false;
 }
 
-#endif // INPUT_H
+#endif 
