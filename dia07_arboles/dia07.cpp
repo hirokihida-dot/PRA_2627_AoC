@@ -1,0 +1,226 @@
+#include <algorithm>
+#include <iostream>
+#include <stdexcept>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+#include <iomanip>
+#include "../comun/BSTreeDict.h"
+#include "../comun/Input.h"
+
+using namespace std;
+
+struct Punto {
+    double x;
+    double y;
+};
+
+struct InfoNodo {
+    string nombre;
+    string tipo; //tipos: at, from o between
+    Punto coordenadas;
+};
+
+Punto poner_coord(const string &texto){
+    int coma = texto.find(','); //busca donde esta la coma
+    
+    //extraer las coordenadas del texto
+    string parte_x = texto.substr(0, coma);
+    string parte_y = texto.substr(coma + 1);
+
+    //convertir cada string a int con sus respectivas x e y
+    double coord_x = stod(parte_x);
+    double coord_y = stod(parte_y);
+
+    return{coord_x, coord_y};
+}
+
+Punto calcular_coord_hijo(const string &texto, const Punto &coord_padre){
+    int coma = texto.find(','); //busca donde esta la coma
+    
+    //extraer las coordenadas del texto
+    string parte_x = texto.substr(0, coma);
+    string parte_y = texto.substr(coma+1);
+
+    //convertir cada string a int con sus respectivas x e y, y sumarle las coordenadas del padre
+    double coord_x = stod(parte_x)+coord_padre.x;
+    double coord_y = stod(parte_y)+coord_padre.y;
+
+    return{coord_x, coord_y};
+}
+
+Punto calcular_coord_padre(const string &texto, const Punto &coord_hijo){ //si tengo la linea es A form B y tengo A y no B, calcula B
+    int coma = texto.find(',');
+    double dx = stod(texto.substr(0, coma));
+    double dy = stod(texto.substr(coma + 1));
+
+    return {coord_hijo.x - dx, coord_hijo.y - dy};
+}
+
+Punto calcular_coord_between(const Punto &coord_hijo1, const Punto &coord_hijo2){
+    //calcular coordenadas del padre haaciendo la media de los hijos
+    double coord_x = (coord_hijo1.x + coord_hijo2.x)/2.0;
+    double coord_y = (coord_hijo1.y + coord_hijo2.y)/2.0;
+
+    return{coord_x, coord_y};
+}
+
+Punto calcular_coord_extremo(const Punto &coord_medio, const Punto &coord_otro){ //coordenadas de un extremo en caso de tener la de between y otro extremo
+    return {2.0 * coord_medio.x - coord_otro.x, 2.0 * coord_medio.y - coord_otro.y};
+}
+
+BSNode<InfoNodo>* buscar_o_null(BSTreeDict<BSNode<InfoNodo>*> &dict, const string &clave){ //para que no se rompa el programa si no encuentra la clave, devuelve nullptr
+    try {
+        return dict.search(clave);
+    } catch (const std::runtime_error &) {
+        return nullptr;
+    }
+}
+
+int main(int argc, char *argv[]) {
+    ifstream in("input.txt");
+
+    if (!in) {
+        cerr << "Error al abrir el fichero." << endl;
+        return 1;
+    }
+    
+    BSTreeDict<BSNode<InfoNodo>*> dict;
+
+    vector<string> pendientes; //crear vector para guardar lineas en el caso en el q no se pueda crear el nodo
+    string linea;
+    while (getline(in, linea)) {
+        pendientes.push_back(linea); //funcion que guarda las lineas
+    }
+
+    while (!pendientes.empty()) { //si hay linea en pendientes, seguimos iterando
+        vector<string> siguientes;
+        bool progreso = false;
+
+        for (int i = 0; i < pendientes.size(); i++) { //lee cada linea de pendientes
+            istringstream iss(pendientes[i]);
+            string nombre, is_kw, tercera; //crea variables de la linea
+            iss >> nombre >> is_kw >> tercera; //guarda variables de la linea en las var de antes
+
+            //creo InfoNodo y una bandera para saber si esta linea ya se pudo resolver
+            InfoNodo info;
+            info.nombre = nombre;
+            bool resuelto = false;
+
+            //la 3 palabra es "at", "between" y en el caso en el q no sea ninguna de esas es from
+            if (tercera == "at") {
+                string coords;
+                iss >> coords;
+
+                //si no existe todavia, terminamos de rellenar el InfoNodo (tipo y coord) y creamos el nodo
+                if (buscar_o_null(dict, nombre) == nullptr) {
+                    info.tipo = "at";
+                    info.coordenadas = poner_coord(coords);
+                    BSNode<InfoNodo>* nuevo = new BSNode<InfoNodo>(info);
+                    dict.insert(nombre, nuevo);
+                    progreso = true;
+                }
+                resuelto = true;
+            }
+            else if (tercera == "between") {
+                string hijo1, and_kw, hijo2;
+                iss >> hijo1 >> and_kw >> hijo2;
+
+                //buscamos los 3 nodos (devuelve nullptr si alguno no existe todavia)
+                BSNode<InfoNodo>* n_med = buscar_o_null(dict, nombre);
+                BSNode<InfoNodo>* n1 = buscar_o_null(dict, hijo1);
+                BSNode<InfoNodo>* n2 = buscar_o_null(dict, hijo2);
+
+                //si tenemos los dos hijos, calculamos el del medio
+                if (n_med == nullptr && n1 != nullptr && n2 != nullptr) {
+                    info.tipo = "between";
+                    info.coordenadas = calcular_coord_between(n1->elem.coordenadas, n2->elem.coordenadas);
+                    BSNode<InfoNodo>* nuevo = new BSNode<InfoNodo>(info, n1, n2); //creamos nodo n1 es el left y n2 el right
+                    dict.insert(nombre, nuevo);
+                    progreso = true;
+                    resuelto = true;
+                }
+                //si tenemos el medio y n1, calculamos n2 (el otro extremo)
+                else if (n_med != nullptr && n1 != nullptr && n2 == nullptr) {
+                    info.nombre = hijo2;
+                    info.tipo = "between";
+                    info.coordenadas = calcular_coord_extremo(n_med->elem.coordenadas, n1->elem.coordenadas);
+                    BSNode<InfoNodo>* nuevo = new BSNode<InfoNodo>(info, n_med, n1);
+                    dict.insert(hijo2, nuevo);
+                    progreso = true;
+                    resuelto = true;
+                }
+                //si tenemos el medio y n2, calculamos n1 (el otro extremo)
+                else if (n_med != nullptr && n1 == nullptr && n2 != nullptr) {
+                    info.nombre = hijo1;
+                    info.tipo = "between";
+                    info.coordenadas = calcular_coord_extremo(n_med->elem.coordenadas, n2->elem.coordenadas);
+                    BSNode<InfoNodo>* nuevo = new BSNode<InfoNodo>(info, n_med, n2);
+                    dict.insert(hijo1, nuevo);
+                    progreso = true;
+                    resuelto = true;
+                }
+                //si ya existen los 3, no hace falta volver a insertarlos
+                else if (n_med != nullptr && n1 != nullptr && n2 != nullptr) {
+                    resuelto = true;
+                }
+            }
+            else {
+                string from_kw, padre;
+                iss >> from_kw >> padre;
+
+                //buscamos hijo y padre (devuelve nullptr si alguno no existe todavia)
+                BSNode<InfoNodo>* n_hijo = buscar_o_null(dict, nombre);
+                BSNode<InfoNodo>* n_padre = buscar_o_null(dict, padre);
+
+                //si tenemos al padre, calculamos el hijo
+                if (n_hijo == nullptr && n_padre != nullptr) {
+                    info.tipo = "from";
+                    info.coordenadas = calcular_coord_hijo(tercera, n_padre->elem.coordenadas);
+                    BSNode<InfoNodo>* nuevo = new BSNode<InfoNodo>(info, n_padre, nullptr);
+                    dict.insert(nombre, nuevo);
+                    progreso = true;
+                    resuelto = true;
+                }
+                //si tenemos al hijo pero no al padre, calculamos el padre al reves
+                else if (n_hijo != nullptr && n_padre == nullptr) {
+                    info.nombre = padre;
+                    info.tipo = "from";
+                    info.coordenadas = calcular_coord_padre(tercera, n_hijo->elem.coordenadas);
+                    BSNode<InfoNodo>* nuevo = new BSNode<InfoNodo>(info, n_hijo, nullptr);
+                    dict.insert(padre, nuevo);
+                    progreso = true;
+                    resuelto = true;
+                }
+                //si ya existen los 2, no hace falta volver a insertarlos
+                else if (n_hijo != nullptr && n_padre != nullptr) {
+                    resuelto = true;
+                }
+            }
+
+            //si no se pudo resolver esta linea, la guardamos para la siguiente vuelta
+            if (!resuelto) {
+                siguientes.push_back(pendientes[i]);
+            }
+        }
+
+        if (!progreso) { //comprueba si se ha podido hacer algun progreso, si no se ha podido pues da error
+            //antes de dar error, miramos si SHOVEL ya se resolvio
+            BSNode<InfoNodo>* shovel = buscar_o_null(dict, "SHOVEL");
+            if (shovel != nullptr) {
+                cout << shovel->elem.coordenadas.x << "," << shovel->elem.coordenadas.y << endl;
+                return 0;
+            }
+            cerr << "No se pudieron resolver todas las dependencias." << endl;
+            return 1;
+        }
+
+        pendientes = siguientes;
+    }
+
+    BSNode<InfoNodo>* shovel = dict.search("SHOVEL");
+    cout << shovel->elem.coordenadas.x << "," << shovel->elem.coordenadas.y << endl;
+
+    return 0;
+}
