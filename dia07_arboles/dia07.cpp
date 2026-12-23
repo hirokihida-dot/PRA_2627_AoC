@@ -8,6 +8,7 @@
 #include <iomanip>
 #include "../comun/BSTreeDict.h"
 #include "../comun/Input.h"
+#include "SistemaLineal.h"
 
 using namespace std;
 
@@ -70,6 +71,46 @@ Punto calcular_coord_extremo(const Punto &coord_medio, const Punto &coord_otro){
     return {2.0 * coord_medio.x - coord_otro.x, 2.0 * coord_medio.y - coord_otro.y};
 }
 
+//parte 2: plantea todas las instrucciones como un sistema de ecuaciones y lo
+//resuelve a la vez. Hace falta porque hay puntos (como X) que no se pueden
+//despejar de uno en uno: todas las lineas que los mencionan tienen 2 o mas incognitas
+void resolver_parte2(const vector<string> &lineas, const string &objetivo){
+    SistemaLineal sistema;
+
+    for (const string &linea : lineas) {
+        istringstream iss(linea);
+        string nombre, is_kw, tercera;
+        if (!(iss >> nombre >> is_kw >> tercera)) {
+            continue; //linea vacia
+        }
+
+        if (tercera == "at") {
+            string coords;
+            iss >> coords;
+            int coma = coords.find(',');
+            sistema.anadirFijo(nombre, stoll(coords.substr(0, coma)), stoll(coords.substr(coma + 1)));
+        }
+        else if (tercera == "between") {
+            string hijo1, and_kw, hijo2;
+            iss >> hijo1 >> and_kw >> hijo2;
+            sistema.anadirPuntoMedio(nombre, hijo1, hijo2);
+        }
+        else {
+            string from_kw, padre;
+            iss >> from_kw >> padre;
+            int coma = tercera.find(',');
+            sistema.anadirDesplazamiento(nombre, padre, stoll(tercera.substr(0, coma)), stoll(tercera.substr(coma + 1)));
+        }
+    }
+
+    Fraccion x, y;
+    if (sistema.posicion(objetivo, x, y)) {
+        cout << "Parte 2 (" << objetivo << "): " << x << "," << y << endl;
+    } else {
+        cout << "Parte 2: la posicion de " << objetivo << " no esta determinada" << endl;
+    }
+}
+
 BSNode<InfoNodo>* buscar_o_null(BSTreeDict<BSNode<InfoNodo>*> &dict, const string &clave){ //para que no se rompa el programa si no encuentra la clave, devuelve nullptr
     try {
         return dict.search(clave);
@@ -78,7 +119,7 @@ BSNode<InfoNodo>* buscar_o_null(BSTreeDict<BSNode<InfoNodo>*> &dict, const strin
     }
 }
 
-int main(int argc, char *argv[]) {
+int main() {
     ifstream in("input.txt");
 
     if (!in) {
@@ -88,17 +129,19 @@ int main(int argc, char *argv[]) {
     
     BSTreeDict<BSNode<InfoNodo>*> dict;
 
-    vector<string> pendientes; //crear vector para guardar lineas en el caso en el q no se pueda crear el nodo
+    vector<string> lineas; //todas las lineas del fichero (se usan otra vez en la parte 2)
     string linea;
     while (getline(in, linea)) {
-        pendientes.push_back(linea); //funcion que guarda las lineas
+        lineas.push_back(linea);
     }
+
+    vector<string> pendientes = lineas; //lineas que todavia no se han podido resolver
 
     while (!pendientes.empty()) { //si hay linea en pendientes, seguimos iterando
         vector<string> siguientes;
         bool progreso = false;
 
-        for (int i = 0; i < pendientes.size(); i++) { //lee cada linea de pendientes
+        for (size_t i = 0; i < pendientes.size(); i++) { //lee cada linea de pendientes
             istringstream iss(pendientes[i]);
             string nombre, is_kw, tercera; //crea variables de la linea
             iss >> nombre >> is_kw >> tercera; //guarda variables de la linea en las var de antes
@@ -205,22 +248,21 @@ int main(int argc, char *argv[]) {
             }
         }
 
-        if (!progreso) { //comprueba si se ha podido hacer algun progreso, si no se ha podido pues da error
-            //antes de dar error, miramos si SHOVEL ya se resolvio
-            BSNode<InfoNodo>* shovel = buscar_o_null(dict, "SHOVEL");
-            if (shovel != nullptr) {
-                cout << shovel->elem.coordenadas.x << "," << shovel->elem.coordenadas.y << endl;
-                return 0;
-            }
-            cerr << "No se pudieron resolver todas las dependencias." << endl;
-            return 1;
+        if (!progreso) { //si no se ha podido avanzar, las lineas que quedan no se pueden resolver de una en una
+            break;
         }
 
         pendientes = siguientes;
     }
 
-    BSNode<InfoNodo>* shovel = dict.search("SHOVEL");
-    cout << shovel->elem.coordenadas.x << "," << shovel->elem.coordenadas.y << endl;
+    BSNode<InfoNodo>* shovel = buscar_o_null(dict, "SHOVEL");
+    if (shovel == nullptr) {
+        cerr << "No se pudo calcular la posicion de SHOVEL." << endl;
+        return 1;
+    }
+    cout << "Parte 1 (SHOVEL): " << shovel->elem.coordenadas.x << "," << shovel->elem.coordenadas.y << endl;
+
+    resolver_parte2(lineas, "X");
 
     return 0;
 }

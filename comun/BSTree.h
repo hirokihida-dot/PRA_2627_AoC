@@ -117,7 +117,7 @@ class BSTree {
         // Public Methods
 
         // Creation and Size
-        BSTree() : root(nullptr), nelem(0) {} // Constructor
+        BSTree() : nelem(0), root(nullptr) {} // Constructor (mismo orden que la declaracion de los atributos)
 
         int size() const {              // Return the number of elements in the tree   
             return nelem; // Return the number of elements in the tree
