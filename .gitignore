@@ -12,3 +12,9 @@ dia01_hash/dia01
 dia06_grafos/dia06
 dia06_grafos/testGraph
 dia07_arboles/dia07
+
+# Ejecutables y objetos de Windows/otros compiladores
+*.exe
+*.o
+*.obj
+*.pdb
