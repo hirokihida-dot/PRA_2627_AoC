@@ -111,6 +111,21 @@ void resolver_parte2(const vector<string> &lineas, const string &objetivo){
     }
 }
 
+//guarda todos los nodos creados con new y los libera al destruirse.
+//el diccionario solo guarda punteros, asi que al destruirlo los nodos no se liberan.
+//no se pueden liberar recorriendo left/right porque un mismo nodo puede ser
+//hijo de varios y se borraria dos veces. Al ser un objeto local, su destructor
+//se ejecuta en cualquier salida de main (return o excepcion)
+struct RegistroNodos {
+    vector<BSNode<InfoNodo>*> nodos;
+
+    ~RegistroNodos() {
+        for (BSNode<InfoNodo>* nodo : nodos) {
+            delete nodo;
+        }
+    }
+};
+
 BSNode<InfoNodo>* buscar_o_null(BSTreeDict<BSNode<InfoNodo>*> &dict, const string &clave){ //para que no se rompa el programa si no encuentra la clave, devuelve nullptr
     try {
         return dict.search(clave);
@@ -128,6 +143,7 @@ int main() {
     }
     
     BSTreeDict<BSNode<InfoNodo>*> dict;
+    RegistroNodos registro; //se encarga de liberar los nodos al terminar
 
     vector<string> lineas; //todas las lineas del fichero (se usan otra vez en la parte 2)
     string linea;
@@ -161,6 +177,7 @@ int main() {
                     info.tipo = "at";
                     info.coordenadas = poner_coord(coords);
                     BSNode<InfoNodo>* nuevo = new BSNode<InfoNodo>(info);
+                    registro.nodos.push_back(nuevo);
                     dict.insert(nombre, nuevo);
                     progreso = true;
                 }
@@ -180,6 +197,7 @@ int main() {
                     info.tipo = "between";
                     info.coordenadas = calcular_coord_between(n1->elem.coordenadas, n2->elem.coordenadas);
                     BSNode<InfoNodo>* nuevo = new BSNode<InfoNodo>(info, n1, n2); //creamos nodo n1 es el left y n2 el right
+                    registro.nodos.push_back(nuevo);
                     dict.insert(nombre, nuevo);
                     progreso = true;
                     resuelto = true;
@@ -190,6 +208,7 @@ int main() {
                     info.tipo = "between";
                     info.coordenadas = calcular_coord_extremo(n_med->elem.coordenadas, n1->elem.coordenadas);
                     BSNode<InfoNodo>* nuevo = new BSNode<InfoNodo>(info, n_med, n1);
+                    registro.nodos.push_back(nuevo);
                     dict.insert(hijo2, nuevo);
                     progreso = true;
                     resuelto = true;
@@ -200,6 +219,7 @@ int main() {
                     info.tipo = "between";
                     info.coordenadas = calcular_coord_extremo(n_med->elem.coordenadas, n2->elem.coordenadas);
                     BSNode<InfoNodo>* nuevo = new BSNode<InfoNodo>(info, n_med, n2);
+                    registro.nodos.push_back(nuevo);
                     dict.insert(hijo1, nuevo);
                     progreso = true;
                     resuelto = true;
@@ -222,6 +242,7 @@ int main() {
                     info.tipo = "from";
                     info.coordenadas = calcular_coord_hijo(tercera, n_padre->elem.coordenadas);
                     BSNode<InfoNodo>* nuevo = new BSNode<InfoNodo>(info, n_padre, nullptr);
+                    registro.nodos.push_back(nuevo);
                     dict.insert(nombre, nuevo);
                     progreso = true;
                     resuelto = true;
@@ -232,6 +253,7 @@ int main() {
                     info.tipo = "from";
                     info.coordenadas = calcular_coord_padre(tercera, n_hijo->elem.coordenadas);
                     BSNode<InfoNodo>* nuevo = new BSNode<InfoNodo>(info, n_hijo, nullptr);
+                    registro.nodos.push_back(nuevo);
                     dict.insert(padre, nuevo);
                     progreso = true;
                     resuelto = true;
