@@ -24,7 +24,53 @@ class ListLinked : public List<T> {
             return curr;
         }
 
+        // libera todos los nodos y deja la lista vacia
+        void vaciar(){
+            while(first != nullptr){
+                Node<T>* aux = first->next;
+                delete first;
+                first = aux;
+            }
+            n = 0;
+        }
+
+        // copia los elementos de otra lista (esta debe estar vacia), manteniendo el orden
+        void copiarDe(const ListLinked<T>& otra){
+            Node<T>* ultimo = nullptr;
+            for (Node<T>* curr = otra.first; curr != nullptr; curr = curr->next){
+                Node<T>* nuevo = new Node<T>(curr->data);
+                if (ultimo == nullptr)
+                    first = nuevo;
+                else
+                    ultimo->next = nuevo;
+                ultimo = nuevo;
+            }
+            n = otra.n;
+        }
+
+        // Iterador para recorrer la lista en O(n) total con un for de rango:
+        //   for (const T& e : lista) { ... }
+        // (recorrer con get(i) cuesta O(n^2) porque cada get empieza desde el principio)
+        template <typename U>
+        class IteradorBase {
+            private:
+                Node<T>* actual;
+            public:
+                explicit IteradorBase(Node<T>* nodo) : actual(nodo) {}
+                U& operator*() const { return actual->data; }
+                IteradorBase& operator++() { actual = actual->next; return *this; }
+                bool operator!=(const IteradorBase& otro) const { return actual != otro.actual; }
+        };
+
     public:
+
+        using Iterador = IteradorBase<T>;
+        using IteradorConst = IteradorBase<const T>;
+
+        Iterador begin() { return Iterador(first); }
+        Iterador end() { return Iterador(nullptr); }
+        IteradorConst begin() const { return IteradorConst(first); }
+        IteradorConst end() const { return IteradorConst(nullptr); }
 
         // metodos publicos heredados de List.h
 		void insert (int pos, T e) override{
@@ -102,13 +148,23 @@ class ListLinked : public List<T> {
         };
 
         ~ListLinked() override{
-            while(first != nullptr){ // bucle para repetir mientras el primer nodo no este vacio
-                Node<T>* aux = first->next; // generamos un puntero auxiliar apuntando a donde apunta first
-                delete first; // eliminamos first
-                first = aux; // first se convierte a donde apunta aux
-            }
-            n = 0; // la cantidad de nodos es 0        
+            vaciar(); // liberamos todos los nodos
         };
+
+        // Regla de los tres: la lista gestiona memoria dinamica, asi que la copia
+        // debe duplicar los nodos (copia profunda). La copia por defecto copiaria
+        // solo el puntero first y las dos listas liberarian los mismos nodos.
+        ListLinked(const ListLinked<T>& otra) : first(nullptr), n(0){
+            copiarDe(otra);
+        }
+
+        ListLinked<T>& operator=(const ListLinked<T>& otra){
+            if (this != &otra){ // evitar autoasignacion (a = a)
+                vaciar();
+                copiarDe(otra);
+            }
+            return *this;
+        }
 
         T operator[](int pos){
             return get(pos); // llamamos al metodo get para obtener el elemento en la posicion pos

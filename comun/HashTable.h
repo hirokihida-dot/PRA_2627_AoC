@@ -38,14 +38,35 @@ class HashTable: public Dict<V> {
             delete[] table; // Delete the array of linked lists
         }
 
-        // La tabla gestiona memoria dinamica y ListLinked no se puede copiar:
-        // prohibimos la copia para evitar un doble delete[] (regla de tres)
+        // La tabla gestiona memoria dinamica con new[]: prohibimos la copia
+        // para evitar un doble delete[] (regla de tres)
         HashTable(const HashTable&) = delete;
         HashTable& operator=(const HashTable&) = delete;
 
         // Indica si la clave esta en la tabla, sin lanzar excepciones
         bool contains(const std::string &key) {
             return table[h(key)].search(TableEntry<V>(key)) != -1;
+        }
+
+        // Devuelve una referencia al valor guardado, para poder modificarlo
+        // directamente en la tabla (search devuelve una copia)
+        V& at(const std::string &key) {
+            for (TableEntry<V>& entry : table[h(key)]) {
+                if (entry.key == key) {
+                    return entry.value;
+                }
+            }
+            throw std::runtime_error("Key not found in the hash table");
+        }
+
+        const V& at(const std::string &key) const {
+            const ListLinked<TableEntry<V>>& bucket = table[h(key)];
+            for (const TableEntry<V>& entry : bucket) {
+                if (entry.key == key) {
+                    return entry.value;
+                }
+            }
+            throw std::runtime_error("Key not found in the hash table");
         }
 
         int capacity(){
